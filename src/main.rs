@@ -1,9 +1,11 @@
 mod admin;
 mod assets;
 mod auth;
+mod backup;
 mod db;
 mod error;
 mod files;
+mod media;
 mod share;
 mod upload;
 mod util;
@@ -29,6 +31,8 @@ pub struct AppState {
     pub data_dir: PathBuf,
     pub uploads: Mutex<HashMap<String, upload::Session>>,
     pub login_fails: Mutex<HashMap<String, (u32, Instant)>>,
+    /// Batasi proses berat (ffmpeg / decode HEIC) agar CPU tidak penuh.
+    pub media_sem: tokio::sync::Semaphore,
 }
 
 pub type St = Arc<AppState>;
@@ -39,6 +43,9 @@ impl AppState {
     }
     pub fn thumb_path(&self, id: &str) -> PathBuf {
         self.data_dir.join("thumbs").join(format!("{id}.jpg"))
+    }
+    pub fn preview_path(&self, id: &str) -> PathBuf {
+        self.data_dir.join("thumbs").join(format!("{id}-p.jpg"))
     }
     pub fn tmp_dir(&self) -> PathBuf {
         self.data_dir.join("tmp")
@@ -77,9 +84,11 @@ async fn main() {
         data_dir,
         uploads: Mutex::new(HashMap::new()),
         login_fails: Mutex::new(HashMap::new()),
+        media_sem: tokio::sync::Semaphore::new(2),
     });
 
     tokio::spawn(maintenance(state.clone()));
+    tokio::spawn(media::backfill(state.clone()));
 
     let api = Router::new()
         .route("/login", post(auth::login))
@@ -89,6 +98,7 @@ async fn main() {
         .route("/folders/{id}", get(files::list_folder))
         .route("/folders", post(files::create_folder))
         .route("/recent", get(files::recent))
+        .route("/photos", get(files::photos))
         .route("/starred", get(files::starred))
         .route("/trash", get(files::trash))
         .route("/trash/empty", post(files::empty_trash))
@@ -99,6 +109,7 @@ async fn main() {
         .route("/nodes/{id}/restore", post(files::restore_node))
         .route("/nodes/{id}/content", get(files::content))
         .route("/nodes/{id}/thumb", get(files::thumb))
+        .route("/nodes/{id}/preview", get(files::preview))
         .route("/nodes/{id}/zip", get(files::zip))
         .route("/nodes/{id}/share", post(share::create_share).delete(share::delete_share))
         .route("/uploads", post(upload::init))
@@ -112,7 +123,17 @@ async fn main() {
         .route("/public/{token}", get(share::public_info))
         .route("/public/{token}/file/{id}", get(share::public_file))
         .route("/public/{token}/thumb/{id}", get(share::public_thumb))
+        .route("/public/{token}/preview/{id}", get(share::public_preview))
         .route("/public/{token}/zip/{id}", get(share::public_zip))
+        .route("/tokens", get(backup::list_tokens).post(backup::create_token))
+        .route("/tokens/{id}", axum::routing::delete(backup::delete_token))
+        .route("/backup/status", get(backup::status))
+        .route("/backup/ping", get(backup::ping))
+        .route("/backup/check", get(backup::check))
+        .route(
+            "/backup/upload",
+            post(backup::upload).layer(DefaultBodyLimit::max(backup::MAX_UPLOAD as usize + 1024 * 1024)),
+        )
         .route("/admin/users", get(admin::list).post(admin::create))
         .route("/admin/users/{id}", patch(admin::update).delete(admin::remove))
         .route("/admin/groups", get(admin::list_groups).post(admin::create_group))

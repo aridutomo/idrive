@@ -15,7 +15,7 @@ use tower_http::services::ServeFile;
 use crate::{
     auth::CurrentUser,
     error::{AppError, AppResult},
-    util, St,
+    media, util, St,
 };
 
 #[derive(sqlx::FromRow, Serialize, Clone, Debug)]
@@ -32,10 +32,12 @@ pub struct Node {
     pub trashed_at: Option<i64>,
     pub trashed: i64,
     pub share: Option<String>,
+    pub taken_at: Option<i64>,
+    pub duration: Option<f64>,
 }
 
 pub const SELECT_NODE: &str = "SELECT n.id, n.parent_id, n.name, n.is_dir, n.size, n.mime, n.starred,
-    n.created_at, n.updated_at, n.trashed_at, n.trashed, s.token AS share
+    n.created_at, n.updated_at, n.trashed_at, n.trashed, s.token AS share, n.taken_at, n.duration
     FROM nodes n LEFT JOIN shares s ON s.node_id = n.id";
 
 const ORDER: &str = "ORDER BY n.is_dir DESC, n.name COLLATE NOCASE";
@@ -375,6 +377,7 @@ pub async fn purge_subtree(st: &St, id: &str) -> AppResult<()> {
     for (fid,) in files {
         let _ = tokio::fs::remove_file(st.blob_path(&fid)).await;
         let _ = tokio::fs::remove_file(st.thumb_path(&fid)).await;
+        let _ = tokio::fs::remove_file(st.preview_path(&fid)).await;
     }
     Ok(())
 }
@@ -469,27 +472,8 @@ pub async fn content(
     serve_blob(&st, &node, q.download.is_some(), req).await
 }
 
-pub fn can_thumb(node: &Node) -> bool {
-    let m = node.mime.as_deref().unwrap_or("");
-    !node.is_dir
-        && node.size < 80 * 1024 * 1024
-        && matches!(m, "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "image/bmp")
-}
-
 pub async fn serve_thumb(st: &St, node: &Node, req: Request) -> AppResult<Response> {
-    if !can_thumb(node) {
-        return Err(AppError::not_found("Tidak ada thumbnail"));
-    }
-    let tp = st.thumb_path(&node.id);
-    if !tokio::fs::try_exists(&tp).await.unwrap_or(false) {
-        let src = st.blob_path(&node.id);
-        let dst = tp.clone();
-        let ok = tokio::task::spawn_blocking(move || make_thumb(&src, &dst)).await?;
-        if let Err(e) = ok {
-            tracing::warn!("thumbnail {}: {e}", node.id);
-            return Err(AppError::not_found("Thumbnail gagal dibuat"));
-        }
-    }
+    let tp = media::ensure_thumb(st, node).await?;
     let res = ServeFile::new(tp).oneshot(req).await.unwrap_or_else(|e| match e {});
     let mut res = res.map(Body::new);
     let h = res.headers_mut();
@@ -498,26 +482,57 @@ pub async fn serve_thumb(st: &St, node: &Node, req: Request) -> AppResult<Respon
     Ok(res)
 }
 
-fn make_thumb(src: &std::path::Path, dst: &std::path::Path) -> Result<(), String> {
-    use image::{ImageDecoder, ImageReader};
-    let mut dec = ImageReader::open(src)
-        .map_err(|e| e.to_string())?
-        .with_guessed_format()
-        .map_err(|e| e.to_string())?
-        .into_decoder()
-        .map_err(|e| e.to_string())?;
-    let orientation = dec.orientation().map_err(|e| e.to_string())?;
-    let mut img = image::DynamicImage::from_decoder(dec).map_err(|e| e.to_string())?;
-    img.apply_orientation(orientation);
-    let thumb = img.thumbnail(480, 480).to_rgb8();
-    let tmp = dst.with_extension("tmp");
-    let f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-    let mut w = std::io::BufWriter::new(f);
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut w, 78)
-        .encode_image(&thumb)
-        .map_err(|e| e.to_string())?;
-    drop(w);
-    std::fs::rename(&tmp, dst).map_err(|e| e.to_string())
+/// Gambar ukuran layar (HEIC dikonversi ke JPEG, foto besar diperkecil); lainnya file asli.
+pub async fn serve_preview(st: &St, node: &Node, req: Request) -> AppResult<Response> {
+    match media::ensure_preview(st, node).await? {
+        Some(pv) => {
+            let res = ServeFile::new(pv).oneshot(req).await.unwrap_or_else(|e| match e {});
+            let mut res = res.map(Body::new);
+            let h = res.headers_mut();
+            h.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/jpeg"));
+            h.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=31536000, immutable"));
+            Ok(res)
+        }
+        None => serve_blob(st, node, false, req).await,
+    }
+}
+
+pub async fn preview(
+    State(st): State<St>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+    req: Request,
+) -> AppResult<Response> {
+    let node = get_owned(&st, &user, &id, false).await?;
+    serve_preview(&st, &node, req).await
+}
+
+#[derive(Deserialize)]
+pub struct PageQ {
+    offset: Option<i64>,
+    limit: Option<i64>,
+}
+
+/// Semua foto & video (galeri), terbaru dulu berdasarkan tanggal diambil.
+pub async fn photos(
+    State(st): State<St>,
+    user: CurrentUser,
+    Query(q): Query<PageQ>,
+) -> AppResult<Json<serde_json::Value>> {
+    let limit = q.limit.unwrap_or(300).clamp(1, 1000);
+    let offset = q.offset.unwrap_or(0).max(0);
+    let items = sqlx::query_as::<_, Node>(&format!(
+        "{SELECT_NODE} WHERE n.owner_id = ? AND n.is_dir = 0 AND n.trashed = 0
+           AND (n.mime LIKE 'image/%' OR n.mime LIKE 'video/%')
+         ORDER BY COALESCE(n.taken_at, n.created_at) DESC, n.id DESC LIMIT ? OFFSET ?"
+    ))
+    .bind(user.id)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(&st.db)
+    .await?;
+    let more = items.len() as i64 == limit;
+    Ok(Json(json!({ "items": items, "more": more })))
 }
 
 pub async fn thumb(

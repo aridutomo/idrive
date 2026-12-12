@@ -12,7 +12,7 @@ COPY static ./static
 RUN touch src/main.rs && cargo build --release && cp target/release/idrive /idrive
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl ffmpeg libheif-examples && rm -rf /var/lib/apt/lists/*
 COPY --from=build /idrive /usr/local/bin/idrive
 ENV DATA_DIR=/data BIND=0.0.0.0:8080 RUST_LOG=info,sqlx=warn
 USER 1000:1000

@@ -48,6 +48,22 @@ CREATE INDEX IF NOT EXISTS nodes_parent_only ON nodes(parent_id);
 CREATE INDEX IF NOT EXISTS nodes_updated ON nodes(owner_id, updated_at);
 CREATE UNIQUE INDEX IF NOT EXISTS nodes_unique_name
     ON nodes(owner_id, COALESCE(parent_id, ''), name COLLATE NOCASE) WHERE trashed = 0;
+CREATE TABLE IF NOT EXISTS api_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    last_used_at INTEGER
+);
+-- penanda foto/video iPhone yang sudah di-backup (cegah duplikat)
+CREATE TABLE IF NOT EXISTS backup_seen (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    node_id TEXT,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, key)
+);
 CREATE TABLE IF NOT EXISTS shares (
     token TEXT PRIMARY KEY,
     node_id TEXT NOT NULL UNIQUE REFERENCES nodes(id) ON DELETE CASCADE,
@@ -70,7 +86,36 @@ pub async fn connect(path: &Path) -> SqlitePool {
         .await
         .expect("gagal membuka database");
     sqlx::raw_sql(SCHEMA).execute(&pool).await.expect("gagal membuat skema");
+    migrate(&pool).await;
     pool
+}
+
+/// Tambah kolom baru pada database lama.
+async fn migrate(pool: &SqlitePool) {
+    let cols: Vec<(String,)> = sqlx::query_as("SELECT name FROM pragma_table_info('nodes')")
+        .fetch_all(pool)
+        .await
+        .unwrap();
+    let has = |c: &str| cols.iter().any(|(n,)| n == c);
+    for (col, decl) in [
+        ("taken_at", "INTEGER"),
+        ("duration", "REAL"),
+        ("media_done", "INTEGER NOT NULL DEFAULT 0"),
+    ] {
+        if !has(col) {
+            sqlx::query(&format!("ALTER TABLE nodes ADD COLUMN {col} {decl}"))
+                .execute(pool)
+                .await
+                .expect("migrasi kolom");
+        }
+    }
+    sqlx::raw_sql(
+        "CREATE INDEX IF NOT EXISTS nodes_media ON nodes(owner_id, COALESCE(taken_at, created_at))
+         WHERE is_dir = 0 AND trashed = 0;",
+    )
+    .execute(pool)
+    .await
+    .expect("index media");
 }
 
 /// Grup bawaan + akun super admin pertama (dari ADMIN_USER / ADMIN_EMAIL / ADMIN_PASSWORD)

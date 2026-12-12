@@ -1,5 +1,5 @@
 /* Service worker iDrive: cache app shell, API selalu ke jaringan. */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const SHELL = ['/', '/app.css', '/app.js', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

@@ -150,6 +150,15 @@ pub async fn public_thumb(
     files::serve_thumb(&st, &node, req).await
 }
 
+pub async fn public_preview(
+    State(st): State<St>,
+    Path((token, id)): Path<(String, String)>,
+    req: Request,
+) -> AppResult<Response> {
+    let (_, node) = node_in_share(&st, &token, &id).await?;
+    files::serve_preview(&st, &node, req).await
+}
+
 pub async fn public_zip(
     State(st): State<St>,
     Path((token, id)): Path<(String, String)>,

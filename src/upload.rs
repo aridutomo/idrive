@@ -158,7 +158,7 @@ pub async fn chunk(
     Ok(Json(json!({ "received": s.received })))
 }
 
-async fn ensure_dirs(st: &St, owner: i64, mut parent: Option<String>, dirs: &[String]) -> AppResult<Option<String>> {
+pub async fn ensure_dirs(st: &St, owner: i64, mut parent: Option<String>, dirs: &[String]) -> AppResult<Option<String>> {
     for d in dirs {
         let find = || async {
             let r: Option<(String,)> = sqlx::query_as(
@@ -246,6 +246,7 @@ pub async fn complete(
                 }
             }
         }
+        crate::media::spawn_process(&st, node_id.clone());
         Ok::<_, AppError>(files::get_node(&st, &node_id).await?.unwrap())
     }
     .await;

@@ -62,6 +62,10 @@ const P = {
   pdf: 'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z',
   apk: 'M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.64.64 0 0 0-.83.22l-1.88 3.24a11.4 11.4 0 0 0-8.94 0L5.65 5.67a.64.64 0 0 0-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z',
   group: 'M12 12.75c1.63 0 3.07.39 4.24.9 1.08.48 1.76 1.56 1.76 2.73V18H6v-1.61c0-1.18.68-2.26 1.76-2.73 1.17-.52 2.61-.91 4.24-.91zM4 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm1.13 1.1c-.37-.06-.74-.1-1.13-.1-.99 0-1.93.21-2.78.58A2.01 2.01 0 0 0 0 16.43V18h4.5v-1.61c0-.83.23-1.61.63-2.29zM20 13c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm4 3.43c0-.81-.48-1.53-1.22-1.85A6.95 6.95 0 0 0 20 14c-.39 0-.76.04-1.13.1.4.68.63 1.46.63 2.29V18H24v-1.57zM12 6c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3z',
+  photo: 'M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4 2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z',
+  play: 'M8 5v14l11-7z',
+  saveGallery: 'M19 12v7H5v-7H3v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2zm-6 .67 2.59-2.58L17 11.5l-5 5-5-5 1.41-1.41L11 12.67V3h2z',
+  backup: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.99 5.99 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z',
   cloud: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.99 5.99 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
@@ -109,7 +113,16 @@ function ficonHTML(n, cls = 'ficon', useThumb = true) {
   const img = useThumb && hasThumb(n) ? `<img loading="lazy" decoding="async" alt="" src="${thumbUrl(n)}" onerror="this.remove()">` : '';
   return `<div class="${cls}" style="background:${bg};color:${t.color}">${ic(t.icon)}${img}</div>`;
 }
-const hasThumb = (n) => !n.is_dir && /^image\/(jpeg|png|webp|gif|bmp)$/.test(n.mime || '') && n.size < 80 * 1024 * 1024;
+const isMedia = (n) => !n.is_dir && /^(image|video)\//.test(n.mime || '');
+const hasThumb = (n) => !n.is_dir && (
+  (/^image\/(jpeg|png|webp|gif|bmp)$/.test(n.mime || '') && n.size < 80 * 1024 * 1024) ||
+  /^image\/(heic|heif)/.test(n.mime || '') || /^video\//.test(n.mime || ''));
+const fmtDur = (d) => { if (!d && d !== 0) return ''; d = Math.round(d); const m = Math.floor(d / 60), s = d % 60; return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; };
+// Web Share dengan file (iPhone/Android) -> "Simpan Gambar" ke galeri
+const canShareFiles = (() => {
+  try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/jpeg' })], 'x.jpg', { type: 'image/jpeg' })] })); }
+  catch { return false; }
+})();
 
 // ================= API =================
 class ApiError extends Error { constructor(msg, status) { super(msg); this.status = status; } }
@@ -131,6 +144,7 @@ async function api(path, opts = {}) {
 // URL berkas: mode login vs halaman link publik
 const contentUrl = (n, dl) => (S.publicToken ? `/api/public/${S.publicToken}/file/${n.id}` : `/api/nodes/${n.id}/content`) + (dl ? '?download=1' : '');
 const thumbUrl = (n) => (S.publicToken ? `/api/public/${S.publicToken}/thumb/${n.id}` : `/api/nodes/${n.id}/thumb`);
+const previewUrl = (n) => (S.publicToken ? `/api/public/${S.publicToken}/preview/${n.id}` : `/api/nodes/${n.id}/preview`);
 const zipUrl = (n) => (S.publicToken ? `/api/public/${S.publicToken}/zip/${n.id}` : `/api/nodes/${n.id}/zip`);
 
 function download(n) {
@@ -294,7 +308,7 @@ function parseRoute() {
   const p = location.pathname, q = new URLSearchParams(location.search);
   if (p.startsWith('/s/')) return { view: 'public', token: p.split('/')[2], folder: q.get('f') };
   if (p.startsWith('/folder/')) return { view: 'drive', id: decodeURIComponent(p.split('/')[2] || 'root') };
-  const m = { '/recent': 'recent', '/starred': 'starred', '/shared': 'shared', '/trash': 'trash', '/admin': 'admin', '/search': 'search' };
+  const m = { '/photos': 'photos', '/backup': 'backup', '/recent': 'recent', '/starred': 'starred', '/shared': 'shared', '/trash': 'trash', '/admin': 'admin', '/search': 'search' };
   if (m[p]) return { view: m[p], q: q.get('q') || '', tab: q.get('tab') || 'users' };
   return { view: 'drive', id: 'root' };
 }
@@ -351,6 +365,7 @@ function renderLogin(msg = '') {
 // ================= SHELL =================
 const NAV = [
   { view: 'drive', icon: 'home', label: 'Drive Saya', short: 'Beranda', url: '/' },
+  { view: 'photos', icon: 'photo', label: 'Foto', short: 'Foto', url: '/photos' },
   { view: 'recent', icon: 'recent', label: 'Terbaru', short: 'Terbaru', url: '/recent' },
   { view: 'starred', icon: 'star', label: 'Berbintang', short: 'Bintang', url: '/starred' },
   { view: 'shared', icon: 'link', label: 'Dibagikan', short: 'Dibagikan', url: '/shared' },
@@ -389,7 +404,7 @@ function renderShell() {
       <div id="view"></div>
     </main>
   </div>
-  <button class="fab" data-act="new" aria-label="Baru" ${['drive', 'recent', 'starred'].includes(r.view) ? '' : 'hidden'}>${ic('add')}</button>
+  <button class="fab" data-act="new" aria-label="Baru" ${['drive', 'photos', 'recent', 'starred'].includes(r.view) ? '' : 'hidden'}>${ic('add')}</button>
   <nav class="bottomnav">
     ${NAV.filter((n) => n.short).map((n) => `<button class="${navActive === n.view ? 'on' : ''}" data-go="${n.url}"><span class="pill">${ic(n.icon)}</span>${n.short}</button>`).join('')}
   </nav>`;
@@ -409,7 +424,7 @@ function updateShell() {
     const nav = NAV.find((n) => n.url === b.dataset.go);
     b.classList.toggle('on', (nav ? nav.view : 'admin') === v);
   });
-  $('.fab').hidden = !['drive', 'recent', 'starred'].includes(S.route.view);
+  $('.fab').hidden = !['drive', 'photos', 'recent', 'starred'].includes(S.route.view);
   renderTopbar();
 }
 
@@ -429,17 +444,24 @@ function renderTopbar() {
       ${trash
         ? `<button class="icon-btn" data-a="restore" title="Pulihkan">${ic('restore')}</button>
            <button class="icon-btn" data-a="purge" title="Hapus permanen">${ic('trash')}</button>`
-        : `<button class="icon-btn" data-a="download" title="Unduh">${ic('download')}</button>
+        : `${canShareFiles && sel.some(isMedia) ? `<button class="icon-btn" data-a="gallery" title="Simpan ke Galeri">${ic('saveGallery')}</button>` : ''}
+           <button class="icon-btn" data-a="download" title="Unduh">${ic('download')}</button>
            <button class="icon-btn" data-a="move" title="Pindahkan">${ic('move')}</button>
-           <button class="icon-btn" data-a="star" title="Bintang">${ic(allStar ? 'star' : 'starO')}</button>
            <button class="icon-btn" data-a="trash" title="Hapus">${ic('trash')}</button>`}
-      <button class="icon-btn" data-a="all" title="Pilih semua">${ic('check')}</button>
+      <button class="icon-btn" data-a="more" title="Lainnya">${ic('more')}</button>
     </div>`;
     tb.onclick = (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (!a) return;
       if (a === 'clear') clearSel();
-      else if (a === 'all') { visibleItems().forEach((x) => S.selected.add(x.id)); renderItems(); renderTopbar(); }
+      else if (a === 'more') {
+        const selAll = () => { (S.route.view === 'photos' ? S.items : visibleItems()).forEach((x) => S.selected.add(x.id)); renderItems(); renderTopbar(); };
+        menu([
+          !trash && { icon: allStar ? 'star' : 'starO', label: allStar ? 'Hapus bintang' : 'Beri bintang', fn: () => bulk('star', selectedNodes()) },
+          { icon: 'check', label: 'Pilih semua', fn: selAll },
+          { icon: 'close', label: 'Batalkan pilihan', fn: clearSel },
+        ], { anchor: e.target.closest('[data-a]') });
+      }
       else bulk(a, selectedNodes());
     };
     return;
@@ -473,12 +495,14 @@ function renderTopbar() {
 }
 
 // ================= VIEW LOADING =================
-const TITLES = { recent: 'Terbaru', starred: 'Berbintang', shared: 'Dibagikan', trash: 'Sampah', search: 'Hasil pencarian' };
+const TITLES = { photos: 'Foto', backup: 'Backup iPhone', recent: 'Terbaru', starred: 'Berbintang', shared: 'Dibagikan', trash: 'Sampah', search: 'Hasil pencarian' };
 
 async function loadView(silent) {
   const r = S.route;
   const view = $('#view');
   if (r.view === 'admin') return renderAdmin();
+  if (r.view === 'backup') return renderBackup();
+  if (r.view === 'photos') return loadPhotos(silent ? 'refresh' : 'reset');
   if (!silent) {
     S.items = [];
     S.path = [];
@@ -507,7 +531,7 @@ async function loadView(silent) {
     bindToolbar();
   }
 }
-const refresh = () => { if (!S.publicToken && S.route.view !== 'admin') loadView(true); };
+const refresh = () => { if (!S.publicToken && !['admin', 'backup'].includes(S.route.view)) loadView(true); };
 
 function skeletonHTML() {
   return `<div class="list skeleton">${Array.from({ length: 8 }, () => `<div class="row"><div class="ficon"></div><div class="meta"><div class="bar" style="width:${40 + Math.random() * 40}%"></div><div class="bar" style="width:30%"></div></div></div>`).join('')}</div>`;
@@ -515,6 +539,10 @@ function skeletonHTML() {
 
 function toolbarHTML() {
   const r = S.route;
+  if (r.view === 'photos') {
+    return `<div class="toolbar"><h1 class="page-title">Foto</h1>
+      <button class="btn tonal" data-go="/backup">${ic('backup', 'sm')} Backup iPhone</button></div>`;
+  }
   let left;
   if (r.view === 'drive') {
     const crumbs = [{ id: 'root', name: 'Drive Saya' }, ...S.path];
@@ -637,6 +665,7 @@ function subLine(n) {
 function renderItems() {
   const box = $('#items');
   if (!box) return;
+  if (S.route.view === 'photos' && !S.publicToken) return renderPhotos(box);
   const items = visibleItems();
   if (!items.length) { box.innerHTML = emptyHTML(); return; }
   const sel = S.selected;
@@ -734,6 +763,7 @@ function itemMenu(n, anchor, event, isCurrentFolder) {
   const items = [
     { icon: 'link', label: n.share ? 'Kelola link berbagi' : 'Bagikan link', fn: () => shareDialog(n) },
     { icon: 'download', label: n.is_dir ? 'Unduh sebagai ZIP' : 'Unduh', fn: () => download(n) },
+    canShareFiles && isMedia(n) && { icon: 'saveGallery', label: 'Simpan ke Galeri', fn: () => saveToGallery([n]) },
     { icon: 'edit', label: 'Ganti nama', fn: () => renameNode(n) },
     { icon: 'move', label: 'Pindahkan', fn: () => moveNodes([n]) },
     { icon: n.starred ? 'star' : 'starO', label: n.starred ? 'Hapus bintang' : 'Beri bintang', fn: () => bulk('star', [n], !n.starred) },
@@ -754,6 +784,7 @@ async function bulk(action, nodes, value, leaveFolder) {
       clearSel(); return;
     }
     if (action === 'move') return moveNodes(nodes);
+    if (action === 'gallery') return saveToGallery(nodes);
     if (action === 'star') {
       const v = value ?? !nodes.every((n) => n.starred);
       await Promise.all(nodes.map((n) => api('/nodes/' + n.id, { method: 'PATCH', body: { starred: v } })));
@@ -886,6 +917,8 @@ async function detailsDialog(n) {
     <dl class="kv">
       <dt>Jenis</dt><dd>${esc(t.label)}${n.mime && !n.is_dir ? ` <span class="hint">(${esc(n.mime)})</span>` : ''}</dd>
       ${n.is_dir ? '' : `<dt>Ukuran</dt><dd>${fmtSize(n.size)} <span class="hint">(${n.size.toLocaleString('id-ID')} byte)</span></dd>`}
+      ${n.taken_at ? `<dt>Diambil</dt><dd>${fmtFull(n.taken_at)}</dd>` : ''}
+      ${n.duration ? `<dt>Durasi</dt><dd>${fmtDur(n.duration)}</dd>` : ''}
       <dt>Lokasi</dt><dd>${esc(loc)}</dd>
       <dt>Dibuat</dt><dd>${fmtFull(n.created_at)}</dd>
       <dt>Diubah</dt><dd>${fmtFull(n.updated_at)}</dd>
@@ -923,7 +956,8 @@ function uploadTarget() {
 function bindPickers() {
   const handle = (inp) => {
     inp.onchange = () => {
-      const files = [...inp.files].map((f) => ({ file: f, rel: f.webkitRelativePath || '' }));
+      const inPhotos = S.route.view === 'photos';
+      const files = [...inp.files].map((f) => ({ file: f, rel: f.webkitRelativePath || (inPhotos ? 'Kamera iPhone/' + f.name : '') }));
       inp.value = '';
       if (files.length) enqueue(files, uploadTarget());
     };
@@ -1049,7 +1083,7 @@ function scheduleRefresh(parentId) {
   clearTimeout(U.refreshTimer);
   U.refreshTimer = setTimeout(() => {
     refreshMe();
-    if (['drive', 'recent'].includes(S.route.view)) refresh();
+    if (['drive', 'recent', 'photos'].includes(S.route.view)) refresh();
   }, 500);
 }
 
@@ -1125,6 +1159,7 @@ function openViewer(n, list) {
   const el = h(`<div class="viewer">
     <div class="vh"><button class="icon-btn" data-v="close">${ic('back')}</button><span class="t"></span>
       <button class="icon-btn" data-v="open" title="Buka di tab baru">${ic('openNew')}</button>
+      ${canShareFiles ? `<button class="icon-btn" data-v="gallery" title="Simpan ke Galeri">${ic('saveGallery')}</button>` : ''}
       <button class="icon-btn" data-v="dl" title="Unduh">${ic('download')}</button>
       ${S.publicToken ? '' : `<button class="icon-btn" data-v="more">${ic('more')}</button>`}</div>
     <div class="stage"></div>
@@ -1140,12 +1175,13 @@ function openViewer(n, list) {
     $('[data-v="prev"]', el).style.visibility = idx > 0 ? '' : 'hidden';
     $('[data-v="next"]', el).style.visibility = idx < list.length - 1 ? '' : 'hidden';
     const t = ftype(cur), url = contentUrl(cur);
-    if (t.kind === 'image' && cur.mime !== 'image/svg+xml' && !/heic|heif|tiff/.test(cur.mime)) {
+    $('[data-v="gallery"]', el) && ($('[data-v="gallery"]', el).hidden = !isMedia(cur));
+    if (t.kind === 'image' && cur.mime !== 'image/svg+xml' && !/tiff/.test(cur.mime)) {
       stage.innerHTML = `<div class="spinner" style="position:absolute"></div><img alt="">`;
       const img = $('img', stage);
       img.onload = () => $('.spinner', stage)?.remove();
       img.onerror = () => { stage.innerHTML = noPreview(cur, 'Gambar tidak dapat ditampilkan'); };
-      img.src = url;
+      img.src = previewUrl(cur);
       let zoom = false;
       img.ondblclick = () => { zoom = !zoom; img.style.transform = zoom ? 'scale(2)' : ''; };
     } else if (t.kind === 'video') {
@@ -1177,6 +1213,7 @@ function openViewer(n, list) {
     else if (a === 'prev') step(-1);
     else if (a === 'next') step(1);
     else if (a === 'dl') download(list[idx]);
+    else if (a === 'gallery') saveToGallery([list[idx]]);
     else if (a === 'open') window.open(contentUrl(list[idx]), '_blank', 'noopener');
     else if (a === 'more') itemMenu(list[idx], e.target.closest('[data-v]'));
     else if (e.target.tagName === 'IMG' || e.target === stage) el.classList.toggle('chrome-off');
@@ -1199,6 +1236,235 @@ function openViewer(n, list) {
   addEventListener('keydown', onKey);
   pushOverlay(el, () => { removeEventListener('keydown', onKey); textCtl && textCtl.abort(); el.querySelectorAll('video,audio').forEach((m) => m.pause()); });
   show();
+}
+
+// ================= GALERI FOTO =================
+let photoObserver = null;
+
+async function loadPhotos(mode) {
+  const r = S.route;
+  const view = $('#view');
+  if (mode === 'reset') {
+    S.items = []; S.photoMore = true; S.photoLoading = false;
+    view.innerHTML = toolbarHTML() + `<div id="items"><div class="pgrid">${'<div class="ph sk"></div>'.repeat(24)}</div></div>`;
+    bindToolbar();
+  }
+  if (S.photoLoading || (mode === 'more' && !S.photoMore)) return;
+  S.photoLoading = true;
+  try {
+    const offset = mode === 'more' ? S.items.length : 0;
+    const limit = mode === 'refresh' ? Math.max(240, S.items.length) : 240;
+    const d = await api(`/photos?offset=${offset}&limit=${limit}`);
+    if (S.route !== r) return;
+    S.items = mode === 'more' ? S.items.concat(d.items) : d.items;
+    S.photoMore = d.more;
+    for (const id of [...S.selected]) if (!S.items.some((x) => x.id === id)) S.selected.delete(id);
+    renderItems();
+    renderTopbar();
+  } catch (e) {
+    if (S.route === r && mode !== 'more') $('#items').innerHTML = `<div class="empty"><h3>Gagal memuat</h3><p>${esc(e.message)}</p></div>`;
+  } finally { S.photoLoading = false; }
+}
+
+function dayLabel(ts) {
+  const d = new Date(ts * 1000), n = new Date();
+  if (d.toDateString() === n.toDateString()) return 'Hari ini';
+  const y = new Date(n); y.setDate(n.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Kemarin';
+  return d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === n.getFullYear() ? undefined : 'numeric' });
+}
+
+function renderPhotos(box) {
+  photoObserver && photoObserver.disconnect();
+  const items = S.items;
+  if (!items.length) {
+    box.innerHTML = `<div class="empty">
+      <svg class="ill" viewBox="0 0 24 24" style="width:96px;height:96px;color:var(--primary);opacity:.85"><path fill="currentColor" d="${P.photo}"/></svg>
+      <h3>Belum ada foto</h3><p>Unggah foto dan video, atau aktifkan backup otomatis dari iPhone.</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <button class="btn primary" onclick="pickFiles()">${ic('uploadFile', 'sm')} Unggah</button>
+        <button class="btn tonal" data-go="/backup">${ic('backup', 'sm')} Backup iPhone</button></div></div>`;
+    return;
+  }
+  const sel = S.selected;
+  let html = '', curDay = '';
+  for (const n of items) {
+    const ts = n.taken_at || n.created_at;
+    const day = new Date(ts * 1000).toDateString();
+    if (day !== curDay) {
+      if (curDay) html += '</div>';
+      html += `<div class="pgroup-h">${esc(dayLabel(ts))}</div><div class="pgrid">`;
+      curDay = day;
+    }
+    const video = /^video\//.test(n.mime || '');
+    html += `<div class="ph ${sel.has(n.id) ? 'sel' : ''}" data-id="${esc(n.id)}">
+      <div class="fb" style="color:${ftype(n).color}">${ic(ftype(n).icon)}</div>
+      <img loading="lazy" decoding="async" alt="" src="${thumbUrl(n)}" onerror="this.remove()">
+      ${video ? `<span class="dur">${ic('play')}${esc(fmtDur(n.duration))}</span>` : ''}
+      ${n.starred ? `<span class="pstar">${ic('star')}</span>` : ''}
+      <span class="chk" data-check>${ic('check')}</span>
+    </div>`;
+  }
+  html += '</div>';
+  if (S.photoMore) html += '<div class="psentinel"><div class="spinner sm"></div></div>';
+  html += `<div class="hint" style="text-align:center;padding:18px">${items.length}${S.photoMore ? '+' : ''} foto & video</div>`;
+  box.innerHTML = html;
+  bindItems(box, items);
+  const sentinel = $('.psentinel', box);
+  if (sentinel) {
+    photoObserver = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) loadPhotos('more'); }, { rootMargin: '1200px' });
+    photoObserver.observe(sentinel);
+  }
+}
+
+// ================= SIMPAN KE GALERI (Web Share) =================
+function saveToGallery(nodes) {
+  nodes = nodes.filter(isMedia);
+  if (!nodes.length) return toast('Pilih foto atau video');
+  if (!canShareFiles) { nodes.forEach((n, i) => setTimeout(() => download(n), i * 400)); return; }
+  const total = nodes.reduce((a, n) => a + n.size, 0);
+  const ctl = new AbortController();
+  dialog(`<h2>Simpan ke Galeri</h2>
+    <p data-msg>Menyiapkan ${nodes.length} file (${fmtSize(total)})…</p>
+    <div class="prog" style="height:6px"><i style="width:0"></i></div>
+    <p class="hint" style="margin:12px 0 0">Setelah siap, ketuk <b>Simpan</b> lalu pilih <b>Simpan Gambar</b> / <b>Simpan Video</b> (iPhone) atau <b>Galeri</b> / <b>Foto</b> (Android).</p>
+    <div class="actions"><button class="btn ghost" data-cancel>Batal</button><button class="btn primary" data-go-share disabled>${ic('saveGallery', 'sm')} Simpan</button></div>`,
+  {
+    async onMount(el, done) {
+      const bar = $('.prog i', el), msg = $('[data-msg]', el), btn = $('[data-go-share]', el);
+      const files = [];
+      let loaded = 0;
+      try {
+        for (const n of nodes) {
+          const r = await fetch(contentUrl(n), { credentials: 'same-origin', signal: ctl.signal });
+          if (!r.ok) throw new Error('Gagal mengambil ' + n.name);
+          const reader = r.body.getReader();
+          const parts = [];
+          for (;;) {
+            const { done: fin, value } = await reader.read();
+            if (fin) break;
+            parts.push(value); loaded += value.length;
+            bar.style.width = Math.min(100, (loaded / (total || 1)) * 100) + '%';
+          }
+          files.push(new File(parts, n.name, { type: n.mime || 'application/octet-stream', lastModified: (n.taken_at || n.updated_at) * 1000 }));
+        }
+      } catch (e) {
+        if (e.name !== 'AbortError') msg.textContent = e.message;
+        return;
+      }
+      if (!navigator.canShare({ files })) { msg.textContent = 'Perangkat ini tidak mendukung menyimpan file jenis ini. Gunakan Unduh.'; return; }
+      bar.style.width = '100%';
+      msg.textContent = `Siap: ${files.length} file.`;
+      btn.disabled = false;
+      btn.onclick = async () => {
+        try { await navigator.share({ files }); done(true); clearSel(); }
+        catch (e) { if (e.name !== 'AbortError') toast('Gagal: ' + e.message); }
+      };
+    },
+  }).then(() => ctl.abort());
+}
+
+// ================= BACKUP iPHONE (Pintasan) =================
+async function renderBackup() {
+  const view = $('#view');
+  const origin = location.origin;
+  view.innerHTML = `<div class="toolbar"><h1 class="page-title">Backup otomatis iPhone</h1></div>
+    <div class="bk">
+      <div class="bk-card bk-status" id="bk-status"><div class="spinner sm"></div></div>
+
+      <div class="bk-card">
+        <h3><span class="bk-n">1</span> Token pribadi</h3>
+        <p>Token dipakai aplikasi <b>Pintasan</b> untuk mengirim foto ke iDrive. Token hanya bisa <b>mengunggah backup</b> — tidak bisa membuka atau menghapus file Anda.</p>
+        <div id="bk-tokens"></div>
+        <button class="btn tonal" data-new-token>${ic('add', 'sm')} Buat token baru</button>
+        <div id="bk-newtoken"></div>
+      </div>
+
+      <div class="bk-card">
+        <h3><span class="bk-n">2</span> Buat pintasan di iPhone</h3>
+        <p>Buka aplikasi <b>Pintasan</b> (Shortcuts) → tab <b>Pintasan</b> → <b>+</b>. Beri nama <b>Backup iDrive</b>, lalu tambahkan tindakan berikut berurutan:</p>
+        <ol class="bk-steps">
+          <li><b>Cari Foto</b> <i>(Find Photos)</i><br>Tambah filter: <b>Tanggal Diambil</b> · <b>dalam yang terakhir</b> · <b>7 hari</b>. Urutkan: <b>Tanggal Diambil</b>, <b>Terlama Dahulu</b>.</li>
+          <li><b>Ulangi dengan Setiap</b> <i>(Repeat with Each)</i> — item: <b>Foto</b>.</li>
+          <li>Di dalam pengulangan, <b>Dapatkan Isi URL</b> <i>(Get Contents of URL)</i>. Isi URL dengan teks ini lalu sisipkan variabel di tanda ▢:
+            <div class="bk-copy"><code>${esc(origin)}/api/backup/check?name=▢&taken=▢</code><button class="btn ghost" data-copy="${esc(origin)}/api/backup/check?name=">Salin awal</button></div>
+            ▢ pertama: <b>Item Pengulangan</b> → ketuk → pilih <b>Nama</b>.<br>
+            ▢ kedua: <b>Item Pengulangan</b> → <b>Tanggal Diambil</b> → <b>Format Tanggal: ISO 8601</b> (aktifkan <i>Sertakan Waktu</i>).<br>
+            Ketuk <b>Tampilkan Lainnya</b> → <b>Header</b> → tambah: kunci <code>Authorization</code>, nilai <code class="bk-auth">Bearer &lt;token&gt;</code>.</li>
+          <li><b>Jika</b> <i>(If)</i> <b>Isi URL</b> <b>adalah</b> <code>baru</code>:</li>
+          <li>&nbsp;&nbsp;<b>Dapatkan Isi URL</b> lagi dengan URL:
+            <div class="bk-copy"><code>${esc(origin)}/api/backup/upload?name=▢&taken=▢</code><button class="btn ghost" data-copy="${esc(origin)}/api/backup/upload?name=">Salin awal</button></div>
+            Variabel ▢ sama seperti langkah 3. <b>Metode: POST</b>. Header <code>Authorization</code> sama. <b>Isi Permintaan: File</b> → <b>Item Pengulangan</b>.</li>
+          <li><b>Akhiri Jika</b>, lalu <b>Akhiri Pengulangan</b> (otomatis dibuat).</li>
+        </ol>
+        <p class="hint">Jalankan pintasan sekali secara manual dan izinkan akses Foto. Foto masuk ke folder <b>Kamera iPhone / TAHUN-BULAN</b> dan langsung muncul di tab <b>Foto</b>. Foto yang sudah di-backup otomatis dilewati.</p>
+      </div>
+
+      <div class="bk-card">
+        <h3><span class="bk-n">3</span> Jalankan otomatis</h3>
+        <p>Di Pintasan → tab <b>Otomasi</b> → <b>+</b> → pilih salah satu:</p>
+        <ul class="bk-steps">
+          <li><b>Pengisi Daya</b> → <i>Terhubung</i> — backup tiap kali HP di-charge, atau</li>
+          <li><b>Waktu</b> → mis. <i>02.00 setiap hari</i>.</li>
+        </ul>
+        <p>Pilih <b>Jalankan Segera</b> (matikan <i>Beri Tahu Saat Dijalankan</i>), lalu pilih pintasan <b>Backup iDrive</b>.</p>
+      </div>
+
+      <div class="bk-card">
+        <h3>Tips</h3>
+        <ul class="bk-steps">
+          <li><b>Backup foto lama:</b> ubah filter langkah 1 menjadi 365 hari (atau hapus filter), jalankan manual sambil di-charge & tersambung Wi-Fi, lalu kembalikan ke 7 hari.</li>
+          <li><b>Video di atas 100 MB</b> tidak bisa lewat pintasan (batas Cloudflare). Unggah lewat tombol <b>+</b> di iDrive — upload di aplikasi tidak dibatasi.</li>
+          <li>Kalau HP hilang, hapus tokennya di atas agar pintasan tidak bisa mengunggah lagi.</li>
+        </ul>
+      </div>
+    </div>`;
+  view.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => copyText(b.dataset.copy)));
+  $('[data-new-token]', view).onclick = async () => {
+    const name = await prompt({ title: 'Token baru', label: 'Nama perangkat', value: 'iPhone', ok: 'Buat' });
+    if (!name) return;
+    try {
+      const d = await api('/tokens', { method: 'POST', body: { name } });
+      const auth = 'Bearer ' + d.token;
+      $('#bk-newtoken').innerHTML = `<div class="bk-new">
+        <b>Token “${esc(d.name)}” dibuat.</b> Salin sekarang — token hanya ditampilkan sekali.
+        <div class="bk-copy"><code>${esc(auth)}</code><button class="btn primary" data-copy-auth>${ic('copy', 'sm')} Salin</button></div>
+        <span class="hint">Tempel sebagai nilai header <code>Authorization</code> di langkah 3 dan 5.</span></div>`;
+      $('[data-copy-auth]').onclick = () => copyText(auth);
+      view.querySelectorAll('.bk-auth').forEach((c) => (c.textContent = auth));
+      loadTokens();
+    } catch (e) { fail(e); }
+  };
+  loadTokens();
+  try {
+    const s = await api('/backup/status');
+    $('#bk-status').innerHTML = `${ic('backup')}<div><b>${s.count.toLocaleString('id-ID')} foto & video</b> sudah di-backup dari iPhone<br>
+      <span class="hint">${s.last ? 'Terakhir: ' + fmtFull(s.last) : 'Belum pernah — ikuti langkah di bawah.'}</span></div>`;
+  } catch { $('#bk-status').remove(); }
+}
+
+async function loadTokens() {
+  const box = $('#bk-tokens');
+  if (!box) return;
+  try {
+    const { tokens } = await api('/tokens');
+    box.innerHTML = tokens.length ? tokens.map((t) => `<div class="bk-token">${ic('lock', 'sm')}<div class="m"><b>${esc(t.name)}</b>
+      <span class="hint">Dibuat ${fmtDate(t.created_at)} · ${t.last_used_at ? 'terakhir dipakai ' + fmtDate(t.last_used_at) : 'belum dipakai'}</span></div>
+      <button class="btn ghost" data-del-token="${t.id}" style="color:var(--danger)">Hapus</button></div>`).join('') : '';
+    box.querySelectorAll('[data-del-token]').forEach((b) => (b.onclick = async () => {
+      if (!(await confirmDlg({ title: 'Hapus token?', text: 'Pintasan yang memakai token ini tidak akan bisa mengunggah lagi.', ok: 'Hapus', danger: true }))) return;
+      try { await api('/tokens/' + b.dataset.delToken, { method: 'DELETE' }); loadTokens(); } catch (e) { fail(e); }
+    }));
+  } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); }
+  catch {
+    const ta = h('<textarea style="position:fixed;opacity:0"></textarea>');
+    ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  toast('Disalin');
 }
 
 // ================= PROFILE =================
@@ -1231,6 +1497,7 @@ function profileSheet(anchor) {
   const items = [
     !isStandalone() && { icon: 'install', label: 'Instal aplikasi', fn: installApp },
     me.is_admin && { icon: 'shield', label: 'Kelola pengguna & grup', fn: () => go('/admin') },
+    { icon: 'backup', label: 'Backup otomatis iPhone', fn: () => go('/backup') },
     { icon: 'trash', label: 'Sampah', fn: () => go('/trash'), cls: 'd-hide' },
     { icon: 'lock', label: 'Ganti password', fn: changePassword },
     { icon: 'logout', label: 'Keluar', fn: logout, danger: true },
