@@ -1,12 +1,15 @@
-# syntax=docker/dockerfile:1
+# Kompatibel dengan builder Docker klasik (Jenkins tidak memakai BuildKit).
 FROM rust:1-bookworm AS build
 WORKDIR /src
-COPY Cargo.toml Cargo.lock* ./
+# 1) Dependensi dulu, supaya layer ini ter-cache selama Cargo.toml/lock tidak berubah
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo 'fn main() {}' > src/main.rs \
+    && cargo build --release \
+    && rm -rf src target/release/idrive target/release/deps/idrive-*
+# 2) Kode aplikasi + aset (di-embed ke binary)
 COPY src ./src
 COPY static ./static
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/src/target \
-    cargo build --release && cp target/release/idrive /idrive
+RUN touch src/main.rs && cargo build --release && cp target/release/idrive /idrive
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
