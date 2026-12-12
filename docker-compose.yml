@@ -1,0 +1,15 @@
+# Compose dasar iDrive. Di server dipakai bersama override
+# /home/KAWALI/infra/compose/idrive-production.yml (nama container, folder data, port, network).
+#   docker compose --env-file .env.production -f docker-compose.yml -f <override> up -d --build
+services:
+  idrive:
+    build: .
+    image: idrive:latest
+    restart: unless-stopped
+    environment:
+      # Hanya dipakai saat database masih kosong untuk membuat Super Admin pertama.
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - ./data:/data
