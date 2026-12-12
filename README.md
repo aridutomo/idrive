@@ -13,6 +13,12 @@ tanpa build step (di-embed ke dalam binary). File disimpan di disk PC ini.
 - Ganti nama, pindah, bintang, pilih banyak (tekan lama di HP), cari, filter, urutkan, list/grid.
 - Sampah (otomatis terhapus 30 hari), link berbagi publik (file / folder), unduh folder sebagai ZIP.
 - PWA: bisa di-install, tombol back Android menutup sheet/preview, mode gelap otomatis.
+- **Tab Foto**: semua foto & video dikelompokkan per tanggal diambil (EXIF / metadata video, zona
+  waktu default WIB, ubah lewat env `TZ_OFFSET_MINUTES`). Thumbnail HEIC (libheif) & video (ffmpeg).
+- **Simpan ke Galeri** (Web Share): di iPhone pilih *Simpan Gambar/Video*.
+- **Backup otomatis iPhone** lewat aplikasi Pintasan: token pribadi (`/api/backup/*` saja),
+  `GET /api/backup/check?name=&taken=` → `baru`/`ada`, `POST /api/backup/upload?name=&taken=`
+  (body = file mentah, maks 100 MB) → folder `Kamera iPhone/TAHUN-BULAN`. Panduan di halaman `/backup`.
 
 ## Struktur
 ```
