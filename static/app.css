@@ -277,6 +277,20 @@ svg.i.sm { width: 20px; height: 20px; }
 .skeleton .bar { height: 12px; border-radius: 6px; margin: 6px 0; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
+/* ---------- banner instal ---------- */
+.install-banner {
+  display: flex; align-items: center; gap: 12px; margin: 4px 12px 6px; padding: 12px 6px 12px 14px;
+  border-radius: 18px; animation: rise .3s var(--ease);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 14%, var(--surface)), color-mix(in srgb, var(--primary-2) 12%, var(--surface)));
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.install-banner img { width: 40px; height: 40px; flex: none; }
+.install-banner .ib-t { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; }
+.install-banner .ib-t span { color: var(--text-2); font-size: 12.5px; }
+.install-banner .btn { height: 36px; padding: 0 16px; }
+.install-banner .icon-btn { width: 36px; height: 36px; }
+@media (min-width: 960px) { .install-banner { margin: 8px 20px; } }
+
 /* ---------- FAB + bottom nav ---------- */
 .fab {
   position: fixed; right: 18px; bottom: calc(var(--bottomnav-h) + var(--sab) + 18px); z-index: 30;

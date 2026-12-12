@@ -381,6 +381,7 @@ function renderShell() {
       ${NAV.map((n) => `<button class="nav-i ${navActive === n.view ? 'on' : ''}" data-go="${n.url}">${ic(n.icon)}${n.label}</button>`).join('')}
       ${me.is_admin ? `<button class="nav-i ${navActive === 'admin' ? 'on' : ''}" data-go="/admin">${ic('shield')}Kelola Pengguna</button>` : ''}
       <div class="spacer"></div>
+      <button class="nav-i" data-install hidden>${ic('install')}Instal aplikasi</button>
       ${storageHTML()}
     </aside>
     <main class="main">
@@ -396,8 +397,10 @@ function renderShell() {
     const g = e.target.closest('[data-go]');
     if (g) { go(g.dataset.go); return; }
     if (e.target.closest('[data-act="new"]')) newMenu(e.target.closest('[data-act="new"]'));
+    if (e.target.closest('[data-install]')) installApp();
   };
   renderTopbar();
+  updateInstallUI();
 }
 
 function updateShell() {
@@ -526,7 +529,8 @@ function toolbarHTML() {
         .filter(([k]) => !(k === 'folder' && r.view === 'recent'))
         .map(([k, l]) => `<button class="chip ${S.filter === k ? 'on' : ''}" data-filter="${k}">${S.filter === k ? ic('check', 'sm') : ''}${l}</button>`).join('')}</div>`
     : '';
-  return `<div class="toolbar">${left}${folderMore}${extra}
+  const banner = r.view === 'drive' && r.id === 'root' ? installBannerHTML() : '';
+  return `${banner}<div class="toolbar">${left}${folderMore}${extra}
     <button class="icon-btn" data-t="sort" title="Urutkan">${ic('sort')}</button>
     <button class="icon-btn" data-t="layout" title="Tampilan">${ic(S.layout === 'list' ? 'gridV' : 'listV')}</button>
   </div>${r.view === 'trash' ? '<div class="hint" style="padding:0 20px 8px">Item di sampah dihapus permanen otomatis setelah 30 hari.</div>' : ''}${chips}`;
@@ -534,6 +538,12 @@ function toolbarHTML() {
 
 function bindToolbar() {
   const v = $('#view');
+  const ib = $('.install-banner', v);
+  if (ib) {
+    $('[data-install-go]', ib).onclick = installApp;
+    $('[data-install-x]', ib).onclick = () => { localStorage.setItem('installDismissed', '1'); ib.hidden = true; };
+    updateInstallUI();
+  }
   v.querySelectorAll('[data-crumb]').forEach((b) => (b.onclick = () => go(b.dataset.crumb === 'root' ? '/' : '/folder/' + b.dataset.crumb)));
   v.querySelectorAll('[data-filter]').forEach((b) => (b.onclick = () => {
     S.filter = S.filter === b.dataset.filter ? null : b.dataset.filter;
@@ -1219,7 +1229,7 @@ function profileSheet(anchor) {
     <div data-items></div>
   </div></div>`);
   const items = [
-    S.installPrompt && { icon: 'install', label: 'Instal aplikasi', fn: installApp },
+    !isStandalone() && { icon: 'install', label: 'Instal aplikasi', fn: installApp },
     me.is_admin && { icon: 'shield', label: 'Kelola pengguna & grup', fn: () => go('/admin') },
     { icon: 'trash', label: 'Sampah', fn: () => go('/trash'), cls: 'd-hide' },
     { icon: 'lock', label: 'Ganti password', fn: changePassword },
@@ -1263,13 +1273,55 @@ function changePassword() {
   });
 }
 
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 async function installApp() {
   const p = S.installPrompt;
-  if (!p) return;
-  p.prompt();
-  const r = await p.userChoice;
-  if (r.outcome === 'accepted') toast('Aplikasi diinstal');
-  S.installPrompt = null;
+  if (p) {
+    p.prompt();
+    const r = await p.userChoice;
+    S.installPrompt = null;
+    if (r.outcome === 'accepted') { toast('iDrive sedang diinstal…'); updateInstallUI(); }
+    return;
+  }
+  // Browser tidak menyediakan dialog instal otomatis (Safari iOS, Firefox, atau Chrome belum siap)
+  const ua = navigator.userAgent;
+  let steps;
+  if (isIOS()) {
+    steps = `<li>Buka halaman ini di <b>Safari</b>.</li>
+      <li>Ketuk tombol <b>Bagikan</b> (kotak dengan panah ke atas) di bawah layar.</li>
+      <li>Gulir lalu pilih <b>Tambah ke Layar Utama</b>, kemudian ketuk <b>Tambah</b>.</li>`;
+  } else if (/SamsungBrowser/i.test(ua)) {
+    steps = `<li>Ketuk menu <b>☰</b> di kanan bawah.</li><li>Pilih <b>Tambahkan halaman ke</b> → <b>Layar Utama</b>.</li>`;
+  } else if (/Android/i.test(ua)) {
+    steps = `<li>Buka halaman ini di <b>Chrome</b>.</li>
+      <li>Ketuk menu <b>⋮</b> di kanan atas.</li>
+      <li>Pilih <b>Instal aplikasi</b> (atau <b>Tambahkan ke layar utama</b>), lalu <b>Instal</b>.</li>`;
+  } else {
+    steps = `<li>Di Chrome atau Edge, klik ikon <b>Instal</b> (monitor dengan panah) di ujung kanan kolom alamat.</li>
+      <li>Atau buka menu <b>⋮</b> → <b>Simpan dan bagikan</b> / <b>Aplikasi</b> → <b>Instal iDrive</b>.</li>`;
+  }
+  dialog(`<div style="display:flex;gap:14px;align-items:center;margin-bottom:14px"><img src="/icons/icon.svg" alt="" style="width:52px;height:52px"><h2 style="margin:0">Instal iDrive</h2></div>
+    <p>Pasang iDrive di layar utama agar terbuka seperti aplikasi biasa — layar penuh, tanpa kolom alamat.</p>
+    <ol style="margin:0 0 6px;padding-left:20px;line-height:1.7">${steps}</ol>
+    <div class="actions"><button class="btn primary" data-cancel>Mengerti</button></div>`);
+}
+
+/** Tampilkan / sembunyikan semua tombol instal sesuai status. */
+function updateInstallUI() {
+  const show = !isStandalone();
+  document.querySelectorAll('[data-install]').forEach((el) => (el.hidden = !show));
+  const banner = $('.install-banner');
+  if (banner) banner.hidden = !show || localStorage.getItem('installDismissed') === '1';
+}
+function installBannerHTML() {
+  return `<div class="install-banner" hidden>
+    <img src="/icons/icon.svg" alt="">
+    <div class="ib-t"><b>Instal iDrive</b><span>Buka lebih cepat langsung dari layar utama</span></div>
+    <button class="btn primary" data-install-go>Instal</button>
+    <button class="icon-btn" data-install-x aria-label="Tutup">${ic('close', 'sm')}</button>
+  </div>`;
 }
 
 // ================= ADMIN =================
@@ -1435,8 +1487,9 @@ async function renderPublic(r) {
 }
 
 // ================= BOOT =================
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.installPrompt = e; });
-addEventListener('appinstalled', () => { S.installPrompt = null; });
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.installPrompt = e; updateInstallUI(); });
+addEventListener('appinstalled', () => { S.installPrompt = null; localStorage.setItem('installDismissed', '1'); updateInstallUI(); toast('iDrive terpasang di layar utama'); });
+matchMedia('(display-mode: standalone)').addEventListener?.('change', updateInstallUI);
 function offlineBadge() {
   let b = $('.offline');
   if (navigator.onLine) { b && b.remove(); return; }
@@ -1452,7 +1505,14 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.me && !overlays.length && !U.active) refresh(); });
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded || U.active || overlays.length) return;
+    reloaded = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('/sw.js').then((r) => r.update()).catch(() => {});
 }
 bindPickers();
 offlineBadge();
